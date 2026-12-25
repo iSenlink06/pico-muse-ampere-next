@@ -1,5 +1,17 @@
 # pico-muse-ampere-next (`sm_80` / `sm_86`)
 
+> ⚠️ **A100 80GB / RTX 3090 24GB 部署硬性护栏（任何手动或 AI 部署前必读）**
+> 1. **A100 80GB（`sm_80`）**：推荐 `--kv-dtype q8_0 --vision-on-demand`（`MUSE_PRECACHE_MLP=-1`）+ `--max-slots 2..8`（`2` 槽 `158.07 tok/s` / `4` 槽 `182.65 tok/s` / `8` 槽 `247.41 tok/s`）。多卡主机务必用 `CUDA_DEVICE_ORDER=PCI_BUS_ID` + `CUDA_VISIBLE_DEVICES` 隔离，避免跨卡争抢。
+> 2. **RTX 3090 24GB（`sm_86`）**：**必须** `--kv-dtype q4_1 --vision-on-demand --max-slots 1`，否则 `24 GB` 显存不足以挂载 `1M` 上下文（`q8_0` 在 3090 上会 OOM）。`1M Q4_1` 实测 `174.68 tok/s`（`json_greedy`），`1K~64K` Needle `100% HIT`。
+> 3. **显存红线**：A100 80GB 满载 `8×1M Q8_0` 实占 `77.37 / 79.28 GiB`（余 `~1.9 GiB`），禁止再叠加其他大显存进程；3090 24GB 满载 `1M Q4_1` 实占 `~22.6 GiB`（余 `~1.4 GiB`），同样禁止叠加。
+> 4. **散热与稳定性排查**：持续 8 路并发解码 GPU 计算/功耗很高，确认机箱风扇与散热档充足；若遇 CUDA Graph 卡死，设 `MUSE_CUDA_GRAPH=0` 并检查 `dmesg -T | grep -iE "oom|xid|nvgpu"`。
+
+> ⚠️ **A100 80GB / RTX 3090 24GB Deployment Hard Guardrails (MUST READ before any manual or AI deployment)**
+> 1. **A100 80GB (`sm_80`)**: recommended `--kv-dtype q8_0 --vision-on-demand` (`MUSE_PRECACHE_MLP=-1`) + `--max-slots 2..8` (`2` slots `158.07 tok/s` / `4` slots `182.65 tok/s` / `8` slots `247.41 tok/s`). On multi-GPU hosts, always isolate with `CUDA_DEVICE_ORDER=PCI_BUS_ID` + `CUDA_VISIBLE_DEVICES` to avoid cross-GPU contention.
+> 2. **RTX 3090 24GB (`sm_86`)**: **must** use `--kv-dtype q4_1 --vision-on-demand --max-slots 1`, otherwise `24 GB` VRAM is insufficient to mount `1M` context (`q8_0` will OOM on 3090). `1M Q4_1` measured `174.68 tok/s` (`json_greedy`), `1K~64K` Needle `100% HIT`.
+> 3. **VRAM red lines**: A100 80GB fully loaded `8×1M Q8_0` uses `77.37 / 79.28 GiB` (`~1.9 GiB` free) — do not stack other large-VRAM processes; RTX 3090 24GB fully loaded `1M Q4_1` uses `~22.6 GiB` (`~1.4 GiB` free) — same restriction.
+> 4. **Cooling & stability diagnostics**: sustained 8-slot concurrent decoding runs high GPU compute/power; ensure chassis fans / cooling profile are adequate. If CUDA Graph hangs occur, set `MUSE_CUDA_GRAPH=0` and inspect `dmesg -T | grep -iE "oom|xid|nvgpu"`.
+
 Ampere (`sm_80` A100 80GB / `sm_86` RTX 3090 24GB) Three-Knife + **8-Slot Multi-Slot & Batched `DFlash-2`** branch for **Muse-Glimmer-1.5-30B-NVFP4** (`52L` Text + `5L DFlash-2` + `50L ViT-G/14` + `52L` dynamic orthogonal subspace projection).
 
 ## Key Optimizations
